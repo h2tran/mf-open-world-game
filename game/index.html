@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emberfall Vale — an open world to cross</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; padding: 0; background: #10131f; height: 100%; overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif; }
+  #stage { position: relative; width: 1280px; height: 720px; margin: 0 auto; top: 50%;
+    transform: translateY(-50%); box-shadow: 0 24px 80px rgba(0,0,0,.65); border-radius: 10px; overflow: hidden; }
+  canvas { display: block; }
+  .hud { position: absolute; color: #fff7e0; text-shadow: 0 2px 6px rgba(0,0,0,.75); pointer-events: none; }
+  #quest-card { top: 16px; left: 16px; width: 330px; background: rgba(24,20,38,.78);
+    border: 1px solid rgba(255,214,140,.55); border-radius: 12px; padding: 12px 16px 11px; }
+  #quest-kicker { font-size: 11px; letter-spacing: 3px; color: #ffd68c; text-transform: uppercase; }
+  #quest-title { font-size: 21px; margin: 2px 0 3px; color: #fff3d6; }
+  #quest-body { font-size: 14.5px; line-height: 1.35; color: #efe6cf; }
+  #quest-dist { font-size: 13px; color: #9fe8c0; margin-top: 5px; }
+  #bars { left: 16px; bottom: 16px; width: 270px; background: rgba(24,20,38,.72);
+    border: 1px solid rgba(255,214,140,.4); border-radius: 12px; padding: 10px 14px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 1px; margin: 3px 0; }
+  .bar-track { flex: 1; height: 10px; border-radius: 6px; background: rgba(255,255,255,.16); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; transition: width .2s; }
+  #hp-fill { background: linear-gradient(90deg,#e2554e,#ff9a6b); }
+  #st-fill { background: linear-gradient(90deg,#3fae6a,#a5e08a); }
+  #inv { font-size: 13.5px; margin-top: 6px; color: #ffe9b8; }
+  #place-banner { top: 58px; left: 50%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .6s; }
+  #place-name { font-size: 40px; letter-spacing: 6px; color: #fff3d6; }
+  #place-sub { font-size: 15px; letter-spacing: 3px; color: #ffd68c; text-transform: uppercase; }
+  #compass { top: 14px; left: 50%; transform: translateX(-50%); width: 420px; height: 30px;
+    background: rgba(24,20,38,.6); border: 1px solid rgba(255,214,140,.35); border-radius: 16px; overflow: hidden; }
+  #toast { bottom: 118px; left: 50%; transform: translateX(-50%); font-size: 19px; color: #fff3d6;
+    background: rgba(24,20,38,.8); border: 1px solid rgba(255,214,140,.5); border-radius: 24px;
+    padding: 8px 22px; opacity: 0; transition: opacity .4s; white-space: nowrap; }
+  #dialog { left: 50%; bottom: 26px; transform: translateX(-50%); width: 720px; display: none;
+    background: rgba(28,22,44,.92); border: 1px solid rgba(255,214,140,.65); border-radius: 14px; padding: 14px 20px; }
+  #dialog-name { font-size: 13px; letter-spacing: 3px; color: #ffd68c; text-transform: uppercase; }
+  #dialog-text { font-size: 18px; line-height: 1.4; margin-top: 3px; }
+  #dialog-hint { font-size: 12.5px; color: #b9c4de; margin-top: 6px; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; background: radial-gradient(ellipse at 50% 38%, rgba(43,32,74,.25), rgba(10,10,24,.88) 78%);
+    color: #fff3d6; text-align: center; z-index: 5; }
+  #overlay h1 { font-size: 76px; margin: 0; letter-spacing: 8px; text-shadow: 0 6px 30px rgba(0,0,0,.8); }
+  #overlay .sub { font-size: 19px; letter-spacing: 4px; color: #ffd68c; text-transform: uppercase; margin: 6px 0 18px; }
+  #overlay p { max-width: 640px; font-size: 16.5px; line-height: 1.55; color: #efe6cf; margin: 0 0 20px; }
+  #overlay-btn { pointer-events: auto; cursor: pointer; font-family: inherit; font-size: 20px; letter-spacing: 2px;
+    color: #2a1c08; background: linear-gradient(180deg,#ffe1a0,#f2b95c); border: none; border-radius: 30px;
+    padding: 13px 44px; box-shadow: 0 8px 26px rgba(242,185,92,.45); }
+  #overlay-btn:hover { filter: brightness(1.07); }
+  .keys { margin-top: 20px; font-size: 13.5px; color: #c9d3ea; line-height: 1.9; }
+  .keys b { color: #fff3d6; background: rgba(255,255,255,.12); border-radius: 5px; padding: 1px 7px; font-weight: normal; }
+  #minimap-wrap { top: 16px; right: 16px; width: 196px; text-align: center; }
+  #clock { font-size: 13px; letter-spacing: 2px; margin-top: 5px; color: #ffe9b8; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div class="hud" id="quest-card">
+    <div id="quest-kicker">Main quest · 1 of 5</div>
+    <div id="quest-title">The Ember Letter</div>
+    <div id="quest-body">Carry Elder Maud's sealed letter north to the Sunspire Tower.</div>
+    <div id="quest-dist">◆ 0 m</div>
+  </div>
+  <canvas class="hud" id="compass" width="420" height="30"></canvas>
+  <div class="hud" id="place-banner"><div id="place-name">Brindleford</div><div id="place-sub">where every road begins</div></div>
+  <div class="hud" id="minimap-wrap">
+    <canvas id="minimap" width="196" height="147"></canvas>
+    <div id="clock">☀ Morning · Day 1</div>
+  </div>
+  <div class="hud" id="bars">
+    <div class="bar-row"><span>HP</span><div class="bar-track"><div class="bar-fill" id="hp-fill" style="width:100%"></div></div></div>
+    <div class="bar-row"><span>ST</span><div class="bar-track"><div class="bar-fill" id="st-fill" style="width:100%"></div></div></div>
+    <div id="inv">✦ 0 sun shards &nbsp;·&nbsp; ❀ 0 moonherbs &nbsp;·&nbsp; ◈ 0 gold</div>
+  </div>
+  <div class="hud" id="toast"></div>
+  <div class="hud" id="dialog">
+    <div id="dialog-name">Elder Maud</div>
+    <div id="dialog-text"></div>
+    <div id="dialog-hint">Press E to continue</div>
+  </div>
+  <div id="overlay">
+    <h1>EMBERFALL VALE</h1>
+    <div class="sub">one valley · four towns · five errands</div>
+    <p id="overlay-text">The old beacon chain has gone dark, and Elder Maud needs a courier who can cross
+      the whole vale — meadow, pinewood, amber desert and the frost peaks — on foot or by horse-cart.
+      Follow the roads, read the map, and relight the vale.</p>
+    <button id="overlay-btn">Begin the crossing</button>
+    <div class="keys">
+      <b>W A S D</b> walk &nbsp; <b>Shift</b> sprint &nbsp; <b>E</b> talk / ride &nbsp; <b>M</b> full map<br>
+      <b>Mouse</b> aim lantern &nbsp; <b>Click</b> gather &nbsp; <b>J</b> journal &nbsp; <b>R</b> rest at campfires
+    </div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
